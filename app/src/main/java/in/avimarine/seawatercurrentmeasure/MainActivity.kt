@@ -311,8 +311,9 @@ class MainActivity : AppCompatActivity() {
             PERMISSIONS_REQUEST_LOCATION_UI -> {
                 // If request is cancelled, the result arrays are empty.
                 if ((grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)) {
-                    // permission was granted, yay! Do the
-                    // contacts-related task you need to do.
+                    // On first launch the notification prompt is skipped in onCreate because location
+                    // wasn't granted yet; ask now so the measurement notification is visible on API 33+.
+                    requestNotificationPermission()
                 } else {
                     val alertDialog = AlertDialog.Builder(this@MainActivity).create()
                     alertDialog.setTitle("Permissions")
