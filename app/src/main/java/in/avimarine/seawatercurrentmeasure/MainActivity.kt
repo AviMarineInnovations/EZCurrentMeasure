@@ -6,6 +6,7 @@ import android.content.*
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.location.Location
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.IBinder
@@ -63,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applySystemBarInsets()
         initForegroundService()
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         askForLocationPermission(
@@ -70,6 +72,7 @@ class MainActivity : AppCompatActivity() {
             PERMISSIONS_REQUEST_LOCATION_UI,
             getString(R.string.permission_rationale)
         )
+        if (arePermissionsGranted(this)) requestNotificationPermission()
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(locationResult: LocationResult) {
                 for (location in locationResult.locations) {
@@ -326,6 +329,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1002)
+        }
+    }
+
     override fun onPause() {
         appVisibility = false
         if (!inMeasurement) {
@@ -394,6 +405,7 @@ class MainActivity : AppCompatActivity() {
             ).show()
         }
 
+        if (!arePermissionsGranted(this)) return
         fusedLocationClient.requestLocationUpdates(locationRequest!!, locationCallback, null)
         locationUpdates = true
     }
@@ -531,6 +543,3 @@ class MainActivity : AppCompatActivity() {
 
 
 }
-
-
-

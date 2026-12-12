@@ -16,6 +16,7 @@ class HistoryActivity : AppCompatActivity() {
         binding = ActivityHistoryBinding.inflate(layoutInflater)
         val view = binding.root
         setContentView(view)
+        applySystemBarInsets()
         val historyAdapter = HistoryListAdapter(HistoryDataSource.getHistoryList(this))
         val recyclerView: RecyclerView = findViewById(R.id.history_recycler_view)
         recyclerView.adapter = historyAdapter
