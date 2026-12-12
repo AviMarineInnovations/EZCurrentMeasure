@@ -20,6 +20,7 @@ import android.location.Location;
 import android.os.*
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import android.util.Log;
@@ -234,6 +235,9 @@ class LocationUpdatesService:Service() {
         {
             mFusedLocationClient.removeLocationUpdates(mLocationCallback)
             Utils.setRequestingLocationUpdates(this, false)
+            // The activity may still be bound, in which case stopSelf() alone would leave the
+            // service (and its ongoing notification) in the foreground.
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
         catch (unlikely:SecurityException) {
