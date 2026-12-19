@@ -20,6 +20,8 @@ import android.location.Location;
 import android.os.*
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import android.util.Log;
 
@@ -147,11 +149,28 @@ class LocationUpdatesService:Service() {
             stopMeasurement()
             removeLocationUpdates()
             stopSelf()
+        } else {
+            // Started by requestLocationUpdates() while the activity is visible. A "location" type
+            // foreground service may only be started from an eligible (visible) state on Android
+            // 14+, so promote right away instead of when the last client unbinds, by which time
+            // the app is already in the background.
+            promoteToForeground()
         }
         // Tells the system to not try to recreate the service after it has been killed.
         return START_NOT_STICKY
     }
 
+
+    private fun promoteToForeground() {
+        try {
+            startForeground(NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            // E.g. the app is not in a state allowed to start a location foreground service.
+            // Stop the service, otherwise the system crashes the app for not calling startForeground().
+            Log.e(TAG, "Could not start foreground service", e)
+            stopSelf()
+        }
+    }
 
     override fun onConfigurationChanged(newConfig:Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -162,7 +181,6 @@ class LocationUpdatesService:Service() {
         // and binds with this service. The service should cease to be a foreground service
         // when that happens.
         Log.i(TAG, "in onBind()")
-        stopForeground(true)
         mChangingConfiguration = false
         return mBinder
     }
@@ -171,20 +189,15 @@ class LocationUpdatesService:Service() {
         // and binds once again with this service. The service should cease to be a foreground
         // service when that happens.
         Log.i(TAG, "in onRebind()")
-        stopForeground(true)
         mChangingConfiguration = false
         super.onRebind(intent)
     }
     override fun onUnbind(intent:Intent):Boolean {
         Log.i(TAG, "Last client unbound from service")
-        // Called when the last client (MainActivity in case of this sample) unbinds from this
-        // service. If this method is called due to a configuration change in MainActivity, we
-        // do nothing. Otherwise, we make this service a foreground service.
-        if (!mChangingConfiguration && Utils.requestingLocationUpdates(this))
-        {
-            Log.i(TAG, "Starting foreground service")
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        // Called when the last client (MainActivity) unbinds from this service. The service is
+        // already a foreground service while a measurement runs (see promoteToForeground()), so
+        // nothing to do here. Do NOT call startForeground() from here: the app is in the
+        // background by now and Android 14+ rejects starting a location FGS from that state.
         return true // Ensures onRebind() is called when a client re-binds.
     }
     override fun onDestroy() {
@@ -199,7 +212,9 @@ class LocationUpdatesService:Service() {
     fun requestLocationUpdates() {
         Log.i(TAG, "Requesting location updates")
         Utils.setRequestingLocationUpdates(this, true)
-        startService(Intent(getApplicationContext(), LocationUpdatesService::class.java))
+        // Must be called while the app is visible; onStartCommand() then calls startForeground().
+        ContextCompat.startForegroundService(this,
+            Intent(getApplicationContext(), LocationUpdatesService::class.java))
         try
         {
             mFusedLocationClient.requestLocationUpdates(mLocationRequest,
@@ -220,6 +235,9 @@ class LocationUpdatesService:Service() {
         {
             mFusedLocationClient.removeLocationUpdates(mLocationCallback)
             Utils.setRequestingLocationUpdates(this, false)
+            // The activity may still be bound, in which case stopSelf() alone would leave the
+            // service (and its ongoing notification) in the foreground.
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
         catch (unlikely:SecurityException) {

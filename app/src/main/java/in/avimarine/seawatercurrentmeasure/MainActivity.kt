@@ -6,6 +6,7 @@ import android.content.*
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.location.Location
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.IBinder
@@ -63,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applySystemBarInsets()
         initForegroundService()
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         askForLocationPermission(
@@ -70,6 +72,7 @@ class MainActivity : AppCompatActivity() {
             PERMISSIONS_REQUEST_LOCATION_UI,
             getString(R.string.permission_rationale)
         )
+        if (arePermissionsGranted(this)) requestNotificationPermission()
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(locationResult: LocationResult) {
                 for (location in locationResult.locations) {
@@ -308,8 +311,9 @@ class MainActivity : AppCompatActivity() {
             PERMISSIONS_REQUEST_LOCATION_UI -> {
                 // If request is cancelled, the result arrays are empty.
                 if ((grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)) {
-                    // permission was granted, yay! Do the
-                    // contacts-related task you need to do.
+                    // On first launch the notification prompt is skipped in onCreate because location
+                    // wasn't granted yet; ask now so the measurement notification is visible on API 33+.
+                    requestNotificationPermission()
                 } else {
                     val alertDialog = AlertDialog.Builder(this@MainActivity).create()
                     alertDialog.setTitle("Permissions")
@@ -323,6 +327,14 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 // Ignore all other requests.
             }
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1002)
         }
     }
 
@@ -394,6 +406,7 @@ class MainActivity : AppCompatActivity() {
             ).show()
         }
 
+        if (!arePermissionsGranted(this)) return
         fusedLocationClient.requestLocationUpdates(locationRequest!!, locationCallback, null)
         locationUpdates = true
     }
@@ -531,6 +544,3 @@ class MainActivity : AppCompatActivity() {
 
 
 }
-
-
-
